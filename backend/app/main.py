@@ -4,7 +4,8 @@ import logging
 from contextlib import asynccontextmanager
 
 import redis.asyncio as aioredis
-from fastapi import FastAPI, HTTPException, Request, Response
+from sqlalchemy import text
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api import admin, chat, documents, suggestions, threads, usage
@@ -12,8 +13,8 @@ from app.auth import router as auth_router
 from app.core.cache import AnswerCache
 from app.core.config import get_settings
 from app.core import metrics
-from app.core.db import init_db
-from app.core.limits import RateLimiter, TokenQuota
+from app.core.db import SessionLocal, init_db
+from app.core.limits import RateLimiter, TokenQuota, limit_auth
 from app.core.logging import setup_logging
 from app.core.middleware import ObservabilityMiddleware
 from app.core.storage import get_storage
@@ -117,6 +118,19 @@ app.include_router(admin.router)
 
 @app.get("/health")
 async def health():
+    return {"status": "ok"}
+
+
+@app.get("/warmup", dependencies=[Depends(limit_auth)])
+async def warmup():
+    """Called by the sign-in page as it opens. A free Neon database sleeps after ~5 idle minutes and the
+    first query wakes it (1-3 s). Touching it here means it is awake by the time the person submits the
+    form. It runs only when someone visits, so it does not keep the database (and its free hours) busy."""
+    try:
+        async with SessionLocal() as session:
+            await session.execute(text("SELECT 1"))
+    except Exception:
+        logger.warning("warmup query failed", exc_info=True)
     return {"status": "ok"}
 
 

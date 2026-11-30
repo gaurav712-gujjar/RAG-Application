@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
-import { authenticate, tryDemo } from "@/lib/api";
+import { authenticate, tryDemo, warmUp } from "@/lib/api";
 import ThemeToggle from "./ThemeToggle";
 import { ChatIcon, FileIcon } from "./icons";
 
@@ -100,6 +100,13 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false); // still waiting after a few seconds: say why
+  useEffect(() => warmUp(), []);
+  useEffect(() => {
+    if (!busy) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 3000);
+    return () => clearTimeout(t);
+  }, [busy]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -172,6 +179,9 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
               />
               <span id="pw-hint" className="mt-1.5 block text-xs text-muted">At least 8 characters.</span>
             </label>
+            {busy && slow && (
+              <p className="text-xs text-muted">Waking up the server. The first request after a quiet period can take a few seconds.</p>
+            )}
             {error && (
               <p role="alert" className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">
                 {error}

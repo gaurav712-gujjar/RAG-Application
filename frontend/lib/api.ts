@@ -95,6 +95,11 @@ export async function authenticate(mode: "login" | "register", email: string, pa
   setToken(data.access_token);
 }
 
+/** Wakes the (sleeping) server and database while the sign-in form is being filled in. Never throws. */
+export function warmUp() {
+  fetch(`${API_URL}/warmup`).catch(() => {});
+}
+
 export async function tryDemo() {
   const data = await request<{ access_token: string }>("/auth/demo", { method: "POST" });
   setToken(data.access_token);
