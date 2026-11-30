@@ -130,3 +130,9 @@ async def limit_auth(request: Request) -> None:
     # Behind a reverse proxy, run uvicorn with --proxy-headers so this is the real client IP.
     ip = request.client.host if request.client else "unknown"
     await _enforce(request, f"rl:auth:{ip}", get_settings().rate_limit_auth_per_min, "login attempts")
+
+
+# --- the sign-in page's warm-up call: its own bucket, so opening the page never uses up login attempts ---
+async def limit_warmup(request: Request) -> None:
+    ip = request.client.host if request.client else "unknown"
+    await _enforce(request, f"rl:warmup:{ip}", 30, "warm-up requests")

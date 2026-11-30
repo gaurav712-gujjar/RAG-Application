@@ -14,7 +14,7 @@ from app.core.cache import AnswerCache
 from app.core.config import get_settings
 from app.core import metrics
 from app.core.db import SessionLocal, init_db
-from app.core.limits import RateLimiter, TokenQuota, limit_auth
+from app.core.limits import RateLimiter, TokenQuota, limit_warmup
 from app.core.logging import setup_logging
 from app.core.middleware import ObservabilityMiddleware
 from app.core.storage import get_storage
@@ -121,7 +121,7 @@ async def health():
     return {"status": "ok"}
 
 
-@app.get("/warmup", dependencies=[Depends(limit_auth)])
+@app.get("/warmup", dependencies=[Depends(limit_warmup)])
 async def warmup():
     """Called by the sign-in page as it opens. A free Neon database sleeps after ~5 idle minutes and the
     first query wakes it (1-3 s). Touching it here means it is awake by the time the person submits the
